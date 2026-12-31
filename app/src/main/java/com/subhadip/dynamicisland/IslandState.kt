@@ -14,6 +14,9 @@ object IslandState {
     const val MAX_TITLE_LENGTH = 80
     const val MAX_TEXT_LENGTH = 140
 
+    /** At or below this percentage (and not charging) the island warns about low battery. */
+    const val LOW_BATTERY_THRESHOLD = 20
+
     /**
      * Percentage for a BATTERY_CHANGED-style level/scale pair. `level` is out
      * of `scale` (usually 100, but not guaranteed), so it must be normalized.
@@ -25,6 +28,9 @@ object IslandState {
         } else {
             lastKnown
         }
+
+    fun isLowBattery(percent: Int, charging: Boolean): Boolean =
+        !charging && percent <= LOW_BATTERY_THRESHOLD
 
     fun isCharging(batteryStatus: Int): Boolean =
         batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING ||

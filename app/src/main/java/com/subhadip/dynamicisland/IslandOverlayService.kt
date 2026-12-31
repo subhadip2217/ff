@@ -284,6 +284,7 @@ class IslandOverlayService : Service() {
         titleView?.text = when {
             callState != "No active call" -> "☎  $callState"
             charging -> "⚡  Charging · $battery%"
+            IslandState.isLowBattery(battery, charging) -> "⚠  Low battery · $battery%"
             else -> "◈  DYNAMIC ISLAND"
         }
         detailView?.text = latestTitle + "\n" + latestText + "\nBattery " + battery + "% · " + (if (charging) "Charging" else "On battery")
