@@ -1,5 +1,6 @@
 package com.subhadip.dynamicisland
 
+import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -84,8 +85,7 @@ class IslandOverlayService : Service() {
             addAction(ACTION_NOTIFICATION)
             addAction(Intent.ACTION_BATTERY_CHANGED)
         }
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+        registerReceiverCompat(filter)
         setupCalls()
         setupMedia()
         if (Settings.canDrawOverlays(this)) showIsland()
