@@ -37,6 +37,19 @@ class IslandStateTest {
         assertEquals(73, IslandState.batteryPercent(level = 50, scale = -1, lastKnown = 73))
     }
 
+    // ---- isLowBattery ----
+
+    @Test
+    fun isLowBattery_thresholdAndCharging() {
+        assertTrue(IslandState.isLowBattery(percent = 20, charging = false))
+        assertTrue(IslandState.isLowBattery(percent = 5, charging = false))
+        assertTrue(IslandState.isLowBattery(percent = 0, charging = false))
+        assertFalse(IslandState.isLowBattery(percent = 21, charging = false))
+        assertFalse(IslandState.isLowBattery(percent = 100, charging = false))
+        // Charging (even at low %) is not "low battery" — the island shows Charging instead.
+        assertFalse(IslandState.isLowBattery(percent = 10, charging = true))
+    }
+
     // ---- isCharging ----
 
     @Test
