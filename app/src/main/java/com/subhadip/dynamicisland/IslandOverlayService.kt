@@ -98,11 +98,7 @@ class IslandOverlayService : Service() {
             @Suppress("DEPRECATION")
             tm.listen(object : PhoneStateListener() {
                 override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                    callState = when (state) {
-                        TelephonyManager.CALL_STATE_RINGING -> "Incoming call"
-                        TelephonyManager.CALL_STATE_OFFHOOK -> "Call in progress"
-                        else -> "No active call"
-                    }
+                    callState = IslandState.callLabel(state)
                     refresh()
                 }
             }, PhoneStateListener.LISTEN_CALL_STATE)

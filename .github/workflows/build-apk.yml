@@ -32,6 +32,10 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Run lint
+        run: gradle --no-daemon lintDebug
       - name: Upload APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
