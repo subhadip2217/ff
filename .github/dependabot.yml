@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Keep GitHub Actions (checkout, setup-java, setup-gradle, ...) current.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  # Keep Gradle plugins (AGP, Kotlin) and test dependencies current.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
