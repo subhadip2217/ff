@@ -53,8 +53,13 @@ class IslandOverlayService : Service() {
                     pulse()
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
-                    battery = intent.getIntExtra("level", battery)
-                    charging = intent.getIntExtra("status", 0) == 2 || intent.getIntExtra("status", 0) == 5
+                    // BATTERY_CHANGED reports level out of `scale` (usually 100, but not guaranteed),
+                    // so the raw level is not a percentage on every device.
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+                    if (level >= 0 && scale > 0) battery = (level * 100L / scale).toInt()
+                    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                    charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
                     refresh()
                 }
             }
