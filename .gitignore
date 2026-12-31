@@ -1,0 +1,17 @@
+# Android / Gradle build outputs
+.gradle/
+build/
+app/build/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+
+# IDE files
+.idea/
+*.iml
+
+# Release binaries and backups (download APKs from GitHub Actions / Releases instead)
+*.apk
+*.aab
+*.zip
