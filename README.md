@@ -17,7 +17,7 @@ Native Kotlin Android Dynamic Island overlay for Motorola G45 5G and other Andro
 ## Download
 Every push to `main` builds a debug APK using GitHub Actions. Open **Actions → Build Android APK → latest run → Artifacts → DynamicIsland-debug-apk** and download the ZIP. Extract it and install the APK.
 
-> Workflow artifacts expire after 30 days. If the link is gone, trigger a fresh build via **Actions → Build Android APK → Run workflow**, or build locally (see Development).
+> Workflow artifacts expire after 30 days. If the link is gone, trigger a fresh build via **Actions → Build Android APK → Run workflow**, download the latest version from [Releases](https://github.com/subhadip2217/ff/releases), or build locally (see Development).
 
 ## Setup
 1. Install the APK and open Dynamic Island.
