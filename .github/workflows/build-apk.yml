@@ -35,7 +35,23 @@ jobs:
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Run lint
-        run: gradle --no-daemon lintDebug
+        run: |
+          set +e
+          gradle --no-daemon lintDebug
+          status=$?
+          python3 <<'PYEOF'
+          import glob, os, xml.etree.ElementTree as ET
+          for path in glob.glob('app/build/reports/lint-results-debug.xml'):
+              for issue in ET.parse(path).getroot().iter('issue'):
+                  if issue.get('severity') in ('Error', 'Fatal'):
+                      loc = issue.find('location')
+                      raw = loc.get('file') if loc is not None else ''
+                      f = os.path.relpath(raw, os.getcwd()) if raw else ''
+                      line = (loc.get('line') or '1') if loc is not None else '1'
+                      msg = (issue.get('message') or issue.get('id') or '').replace('\n', ' ')
+                      print(f"::error file={f},line={line},title=lint:{issue.get('id')}::{msg}")
+          PYEOF
+          exit $status
       - name: Upload APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
