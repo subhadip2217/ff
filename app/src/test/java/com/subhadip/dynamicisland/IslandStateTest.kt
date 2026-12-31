@@ -61,6 +61,13 @@ class IslandStateTest {
     }
 
     @Test
+    fun preview_whitespaceOnlyBecomesEmpty() {
+        val (title, text) = IslandState.preview(" \t ", "\n  \n")
+        assertEquals("", title)
+        assertEquals("", text)
+    }
+
+    @Test
     fun preview_handlesNulls() {
         val (title, text) = IslandState.preview(null, null)
         assertEquals("", title)
