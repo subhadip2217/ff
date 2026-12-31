@@ -91,6 +91,17 @@ class IslandOverlayService : Service() {
         if (Settings.canDrawOverlays(this)) showIsland()
     }
 
+    /**
+     * RECEIVER_NOT_EXPORTED only exists on API 33+. On older versions the
+     * custom notification broadcast is package-scoped (senders call
+     * setPackage), so the legacy registration is acceptable there.
+     */
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun registerReceiverCompat(filter: IntentFilter) {
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+    }
+
     private fun setupCalls() {
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         try {
