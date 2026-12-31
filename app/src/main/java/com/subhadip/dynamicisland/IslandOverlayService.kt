@@ -14,6 +14,7 @@ import android.media.session.MediaSessionManager
 import android.os.*
 import android.provider.Settings
 import android.telephony.PhoneStateListener
+import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.view.*
 import android.view.animation.DecelerateInterpolator
@@ -43,6 +44,8 @@ class IslandOverlayService : Service() {
     private var mediaArtworkView: ImageView? = null
     private var mediaTitleView: TextView? = null
     private var mediaPlayView: TextView? = null
+    private var telephonyCallback: TelephonyCallback? = null
+    private var phoneStateListener: PhoneStateListener? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -52,6 +55,11 @@ class IslandOverlayService : Service() {
                     latestText = intent.getStringExtra("text") ?: ""
                     refresh()
                     pulse()
+                }
+                ACTION_LISTENER_READY -> {
+                    // Notification listener (re)connected: media sessions may now be readable.
+                    setupMedia()
+                    refresh()
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     // BATTERY_CHANGED reports level out of `scale` (usually 100, but not guaranteed),
@@ -83,6 +91,7 @@ class IslandOverlayService : Service() {
 
         val filter = IntentFilter().apply {
             addAction(ACTION_NOTIFICATION)
+            addAction(ACTION_LISTENER_READY)
             addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         registerReceiverCompat(filter)
@@ -106,13 +115,28 @@ class IslandOverlayService : Service() {
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         try {
             val tm = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
-            @Suppress("DEPRECATION")
-            tm.listen(object : PhoneStateListener() {
-                override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                    callState = IslandState.callLabel(state)
-                    refresh()
+            if (Build.VERSION.SDK_INT >= 31) {
+                // TelephonyCallback replaces the deprecated PhoneStateListener on API 31+.
+                val callback = object : TelephonyCallback() {
+                    override fun onCallStateChanged(state: Int) {
+                        callState = IslandState.callLabel(state)
+                        refresh()
+                    }
                 }
-            }, PhoneStateListener.LISTEN_CALL_STATE)
+                telephonyCallback = callback
+                tm.registerTelephonyCallback(mainExecutor, callback)
+            } else {
+                @Suppress("DEPRECATION")
+                val listener = object : PhoneStateListener() {
+                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
+                        callState = IslandState.callLabel(state)
+                        refresh()
+                    }
+                }
+                phoneStateListener = listener
+                @Suppress("DEPRECATION")
+                tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
+            }
         } catch (_: SecurityException) { }
     }
 
@@ -266,6 +290,19 @@ class IslandOverlayService : Service() {
     }
     override fun onDestroy() {
         try { unregisterReceiver(receiver) } catch (_: Exception) {}
+        try {
+            val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+            if (Build.VERSION.SDK_INT >= 31) {
+                telephonyCallback?.let { tm?.unregisterTelephonyCallback(it) }
+            } else {
+                phoneStateListener?.let {
+                    @Suppress("DEPRECATION")
+                    tm?.listen(it, PhoneStateListener.LISTEN_NONE)
+                }
+            }
+        } catch (_: Exception) { }
+        telephonyCallback = null
+        phoneStateListener = null
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
         stopForeground(STOP_FOREGROUND_REMOVE)
