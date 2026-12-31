@@ -31,7 +31,13 @@ jobs:
       - name: Install Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: |
+          set +e
+          out=$(gradle --no-daemon assembleDebug 2>&1)
+          status=$?
+          echo "$out" | tail -5
+          echo "$out" | grep -E "^e: " | while IFS= read -r l; do echo "::error title=compile::$l"; done
+          exit $status
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
       - name: Run lint
