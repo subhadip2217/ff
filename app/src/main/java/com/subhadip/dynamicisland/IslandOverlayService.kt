@@ -14,7 +14,6 @@ import android.media.session.MediaSessionManager
 import android.os.*
 import android.provider.Settings
 import android.telephony.PhoneStateListener
-import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.view.*
 import android.view.animation.DecelerateInterpolator
@@ -44,7 +43,6 @@ class IslandOverlayService : Service() {
     private var mediaArtworkView: ImageView? = null
     private var mediaTitleView: TextView? = null
     private var mediaPlayView: TextView? = null
-    private var telephonyCallback: TelephonyCallback? = null
     private var phoneStateListener: PhoneStateListener? = null
 
     private val receiver = object : BroadcastReceiver() {
@@ -115,28 +113,19 @@ class IslandOverlayService : Service() {
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         try {
             val tm = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
-            if (Build.VERSION.SDK_INT >= 31) {
-                // TelephonyCallback replaces the deprecated PhoneStateListener on API 31+.
-                val callback = object : TelephonyCallback() {
-                    override fun onCallStateChanged(state: Int) {
-                        callState = IslandState.callLabel(state)
-                        refresh()
-                    }
+            // TelephonyCallback (API 31+) has no call-state callback, so the legacy
+            // PhoneStateListener is still the way to observe call state. Keep a
+            // reference so it can be unregistered in onDestroy.
+            @Suppress("DEPRECATION")
+            val listener = object : PhoneStateListener() {
+                override fun onCallStateChanged(state: Int, phoneNumber: String?) {
+                    callState = IslandState.callLabel(state)
+                    refresh()
                 }
-                telephonyCallback = callback
-                tm.registerTelephonyCallback(mainExecutor, callback)
-            } else {
-                @Suppress("DEPRECATION")
-                val listener = object : PhoneStateListener() {
-                    override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                        callState = IslandState.callLabel(state)
-                        refresh()
-                    }
-                }
-                phoneStateListener = listener
-                @Suppress("DEPRECATION")
-                tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
             }
+            phoneStateListener = listener
+            @Suppress("DEPRECATION")
+            tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
         } catch (_: SecurityException) { }
     }
 
@@ -292,16 +281,11 @@ class IslandOverlayService : Service() {
         try { unregisterReceiver(receiver) } catch (_: Exception) {}
         try {
             val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
-            if (Build.VERSION.SDK_INT >= 31) {
-                telephonyCallback?.let { tm?.unregisterTelephonyCallback(it) }
-            } else {
-                phoneStateListener?.let {
-                    @Suppress("DEPRECATION")
-                    tm?.listen(it, PhoneStateListener.LISTEN_NONE)
-                }
+            phoneStateListener?.let {
+                @Suppress("DEPRECATION")
+                tm?.listen(it, PhoneStateListener.LISTEN_NONE)
             }
         } catch (_: Exception) { }
-        telephonyCallback = null
         phoneStateListener = null
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
