@@ -9,8 +9,10 @@ import android.graphics.Rect
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.media.AudioManager
+import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.*
 import android.provider.Settings
 import android.telephony.PhoneStateListener
@@ -36,6 +38,8 @@ class IslandOverlayService : Service() {
     private var charging = false
     private var callState = "No active call"
     private var mediaController: MediaController? = null
+    private var mediaCallback: MediaController.Callback? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var titleView: TextView? = null
     private var detailView: TextView? = null
     private var detailPanel: LinearLayout? = null
@@ -130,10 +134,33 @@ class IslandOverlayService : Service() {
     }
 
     private fun setupMedia() {
+        // Detach from the previous session before switching controllers.
+        mediaCallback?.let { try { mediaController?.unregisterCallback(it) } catch (_: Exception) {} }
+        mediaCallback = null
+        mediaController = null
         try {
             val msm = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
-            mediaController = msm.getActiveSessions(ComponentName(this, IslandNotificationListener::class.java)).firstOrNull()
-        } catch (_: Exception) { mediaController = null }
+            val controller = msm.getActiveSessions(ComponentName(this, IslandNotificationListener::class.java)).firstOrNull()
+            mediaController = controller
+            if (controller != null) {
+                // Refresh live when the track or playback state changes externally
+                // (e.g. user taps pause in the music app while the island is expanded).
+                val callback = object : MediaController.Callback() {
+                    override fun onMetadataChanged(metadata: MediaMetadata?) { refresh() }
+                    override fun onPlaybackStateChanged(state: PlaybackState?) { refresh() }
+                    override fun onSessionDestroyed() {
+                        mediaController = null
+                        mediaCallback = null
+                        refresh()
+                    }
+                }
+                mediaCallback = callback
+                controller.registerCallback(callback, mainHandler)
+            }
+        } catch (_: Exception) {
+            mediaController = null
+            mediaCallback = null
+        }
     }
 
     private fun showIsland() {
@@ -287,6 +314,9 @@ class IslandOverlayService : Service() {
             }
         } catch (_: Exception) { }
         phoneStateListener = null
+        mediaCallback?.let { try { mediaController?.unregisterCallback(it) } catch (_: Exception) {} }
+        mediaCallback = null
+        mediaController = null
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
         stopForeground(STOP_FOREGROUND_REMOVE)
