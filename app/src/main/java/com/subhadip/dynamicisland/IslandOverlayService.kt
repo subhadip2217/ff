@@ -43,6 +43,7 @@ class IslandOverlayService : Service() {
     private var mediaArtworkView: ImageView? = null
     private var mediaTitleView: TextView? = null
     private var mediaPlayView: TextView? = null
+    private var phoneStateListener: PhoneStateListener? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -52,6 +53,11 @@ class IslandOverlayService : Service() {
                     latestText = intent.getStringExtra("text") ?: ""
                     refresh()
                     pulse()
+                }
+                ACTION_LISTENER_READY -> {
+                    // Notification listener (re)connected: media sessions may now be readable.
+                    setupMedia()
+                    refresh()
                 }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     // BATTERY_CHANGED reports level out of `scale` (usually 100, but not guaranteed),
@@ -83,6 +89,7 @@ class IslandOverlayService : Service() {
 
         val filter = IntentFilter().apply {
             addAction(ACTION_NOTIFICATION)
+            addAction(ACTION_LISTENER_READY)
             addAction(Intent.ACTION_BATTERY_CHANGED)
         }
         registerReceiverCompat(filter)
@@ -106,13 +113,19 @@ class IslandOverlayService : Service() {
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         try {
             val tm = getSystemService(TELEPHONY_SERVICE) as TelephonyManager
+            // TelephonyCallback (API 31+) has no call-state callback, so the legacy
+            // PhoneStateListener is still the way to observe call state. Keep a
+            // reference so it can be unregistered in onDestroy.
             @Suppress("DEPRECATION")
-            tm.listen(object : PhoneStateListener() {
+            val listener = object : PhoneStateListener() {
                 override fun onCallStateChanged(state: Int, phoneNumber: String?) {
                     callState = IslandState.callLabel(state)
                     refresh()
                 }
-            }, PhoneStateListener.LISTEN_CALL_STATE)
+            }
+            phoneStateListener = listener
+            @Suppress("DEPRECATION")
+            tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
         } catch (_: SecurityException) { }
     }
 
@@ -266,6 +279,14 @@ class IslandOverlayService : Service() {
     }
     override fun onDestroy() {
         try { unregisterReceiver(receiver) } catch (_: Exception) {}
+        try {
+            val tm = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
+            phoneStateListener?.let {
+                @Suppress("DEPRECATION")
+                tm?.listen(it, PhoneStateListener.LISTEN_NONE)
+            }
+        } catch (_: Exception) { }
+        phoneStateListener = null
         root?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         root = null
         stopForeground(STOP_FOREGROUND_REMOVE)

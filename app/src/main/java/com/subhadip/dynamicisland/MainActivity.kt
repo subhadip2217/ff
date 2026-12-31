@@ -17,6 +17,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private val bg = Color.rgb(7, 8, 12)
     private val accent = Color.rgb(89, 230, 210)
+    private var statusView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(8, 8, 8, 24)
         }
+        statusView = status
         root.addView(title)
         root.addView(subtitle)
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -81,6 +83,13 @@ class MainActivity : Activity() {
             setPadding(0, 26, 0, 0)
         })
         setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Refresh permission labels when returning from system Settings,
+        // where overlay/notification access was just granted or revoked.
+        statusView?.text = permissionSummary()
     }
 
     private fun permissionSummary(): String {
