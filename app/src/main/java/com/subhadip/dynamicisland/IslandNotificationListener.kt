@@ -8,13 +8,14 @@ class IslandNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn?.notification ?: return
         val extras = n.extras
-        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
-        val text = (extras.getCharSequence("android.text") ?: extras.getCharSequence("android.bigText"))?.toString().orEmpty()
-        if (title.isBlank() && text.isBlank()) return
+        val title = extras.getCharSequence("android.title")?.toString()
+        val text = (extras.getCharSequence("android.text") ?: extras.getCharSequence("android.bigText"))?.toString()
+        val (cleanTitle, cleanText) = IslandState.preview(title, text)
+        if (cleanTitle.isEmpty() && cleanText.isEmpty()) return
         sendBroadcast(Intent(IslandOverlayService.ACTION_NOTIFICATION).apply {
             setPackage(packageName)
-            putExtra("title", title.take(80))
-            putExtra("text", text.take(140))
+            putExtra("title", cleanTitle)
+            putExtra("text", cleanText)
         })
     }
     override fun onListenerConnected() {

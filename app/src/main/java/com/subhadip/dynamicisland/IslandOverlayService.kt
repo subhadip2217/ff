@@ -1,5 +1,6 @@
 package com.subhadip.dynamicisland
 
+import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -84,11 +85,21 @@ class IslandOverlayService : Service() {
             addAction(ACTION_NOTIFICATION)
             addAction(Intent.ACTION_BATTERY_CHANGED)
         }
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+        registerReceiverCompat(filter)
         setupCalls()
         setupMedia()
         if (Settings.canDrawOverlays(this)) showIsland()
+    }
+
+    /**
+     * RECEIVER_NOT_EXPORTED only exists on API 33+. On older versions the
+     * custom notification broadcast is package-scoped (senders call
+     * setPackage), so the legacy registration is acceptable there.
+     */
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun registerReceiverCompat(filter: IntentFilter) {
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
     }
 
     private fun setupCalls() {
@@ -98,11 +109,7 @@ class IslandOverlayService : Service() {
             @Suppress("DEPRECATION")
             tm.listen(object : PhoneStateListener() {
                 override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                    callState = when (state) {
-                        TelephonyManager.CALL_STATE_RINGING -> "Incoming call"
-                        TelephonyManager.CALL_STATE_OFFHOOK -> "Call in progress"
-                        else -> "No active call"
-                    }
+                    callState = IslandState.callLabel(state)
                     refresh()
                 }
             }, PhoneStateListener.LISTEN_CALL_STATE)
